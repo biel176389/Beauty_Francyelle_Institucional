@@ -77,6 +77,14 @@
   .servico-row:active{transform:translateY(0);}
   .servico-row .nome{font-size:15px;font-weight:700;}
   .servico-row .preco{font-family:var(--font-display);font-size:19px;color:var(--gold);white-space:nowrap;}
+  .servico-row{width:100%;text-align:left;color:var(--ink);font-family:inherit;}
+  .servico-row.selected{border-color:var(--gold);background:var(--gold-pale);}
+  .servico-row:focus-visible,.pick-btn:focus-visible{outline:2px solid var(--gold-soft);outline-offset:3px;}
+  .servico-feedback{font-size:12px;line-height:1.5;color:rgba(255,255,255,.65);margin-top:8px;}
+  .servico-feedback.err{color:#ffb4a9;}
+  .servico-feedback.ok{color:#b9e4bd;}
+  .pick-btn{width:100%;text-align:left;color:#fff;font-family:inherit;}
+  .pick-btn .checkmark{font-size:18px;color:var(--gold-soft);font-weight:800;flex:0 0 auto;}
   .taxa-nota{text-align:center;margin-top:22px;font-size:13px;color:#6b6b68;}
 
   /* agendar */
@@ -238,6 +246,59 @@
   @media (max-width:640px){
     .f-row{grid-template-columns:1fr;}
   }
+
+
+  /* ---------- Agendamento em etapas, pensado para celular ---------- */
+  .booking-progress{max-width:560px;margin:0 auto 22px;padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.045);}
+  .booking-progress-track{height:5px;border-radius:20px;background:rgba(255,255,255,.12);overflow:hidden;margin-bottom:13px;}
+  .booking-progress-track span{display:block;height:100%;width:25%;background:linear-gradient(90deg,var(--gold-soft),var(--gold));border-radius:20px;transition:width .25s ease;}
+  .booking-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .booking-progress-meta strong{font-size:14px;color:#fff;}
+  .booking-progress-meta span{font-size:11px;color:var(--gold-soft);font-weight:700;white-space:nowrap;}
+  #booking-progress-description{font-size:12px;color:rgba(255,255,255,.58);margin-top:5px;}
+  .booking-step{display:none;animation:viewIn .22s ease;}
+  .booking-step.active{display:block;}
+  .booking-step-actions{display:flex;gap:10px;margin-top:20px;padding:12px 0;}
+  .booking-step-actions>*{flex:1;min-width:0;}
+  .booking-step-actions .btn-enviar,.booking-step-actions .btn-voltar{min-height:54px;margin:0;}
+  .booking-step .f{margin-bottom:20px;}
+  .booking-step .day-strip{padding:8px 2px 14px;scroll-snap-type:x mandatory;}
+  .booking-step .day-chip{scroll-snap-align:start;min-height:78px;}
+  .booking-step .slot-btn{min-height:52px;}
+  .booking-step .resumo-bar{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:5;backdrop-filter:blur(14px);}
+  @media(max-width:640px){
+    #view-agendar .wrap{padding:28px 14px calc(30px + env(safe-area-inset-bottom,0px));}
+    #view-agendar .section-head{margin-bottom:22px;}
+    #view-agendar .section-head h2{font-size:27px;}
+    #view-agendar .section-head p{font-size:13px;line-height:1.5;}
+    form#booking-form{margin-top:22px;padding-bottom:10px;}
+    .booking-progress{padding:14px;margin-bottom:18px;}
+    .booking-step-actions{position:sticky;bottom:0;z-index:30;margin:18px -14px -10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(11,11,11,.96);backdrop-filter:blur(14px);border-top:1px solid rgba(221,175,105,.2);}
+    .booking-step-actions .btn-enviar,.booking-step-actions .btn-voltar{padding:15px 10px;font-size:14px;border-radius:12px;}
+    .f input,.f select,.f textarea{font-size:16px;min-height:48px;border-radius:10px;}
+    .pick-btn{min-height:58px;border-radius:12px;padding:15px;}
+    .slot-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+    .slot-btn{height:52px;font-size:13px;}
+    .day-chip{flex-basis:64px;}
+    #booking-success{padding:24px 10px;}
+    #booking-success .btn{width:100%;min-height:50px;}
+  }
+  @media(max-width:360px){
+    .booking-step-actions{gap:7px;}
+    .booking-step-actions .btn-enviar,.booking-step-actions .btn-voltar{font-size:12px;}
+    .slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+
+
+  .booking-review{padding:18px;margin:8px 0 18px;border:1px solid rgba(221,175,105,.28);border-radius:14px;background:rgba(255,255,255,.045);}
+  .booking-review h3{font-size:19px;color:var(--gold-soft);margin:0 0 14px;}
+  .booking-review dl{margin:0;display:grid;gap:0;}
+  .booking-review dl>div{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.09);}
+  .booking-review dl>div:last-child{border-bottom:0;padding-bottom:0;}
+  .booking-review dt{font-size:12px;color:rgba(255,255,255,.55);}
+  .booking-review dd{margin:0;text-align:right;font-size:13px;font-weight:700;color:#fff;max-width:65%;overflow-wrap:anywhere;}
+  .booking-review dl>div:last-child dd{font-size:18px;color:var(--gold-soft);}
+
 </style>
 </head>
 <body>
@@ -292,8 +353,9 @@
       </div>
 
       <div class="f">
-        <label>Serviço</label>
+        <label>Procedimentos <span style="color:rgba(255,255,255,.48);font-weight:400;">(você pode escolher mais de um)</span></label>
         <div class="pick-list" id="servico-escolhido"></div>
+        <p class="servico-feedback" id="servico-feedback" role="status" aria-live="polite">Buço pode ser combinado com Brow ou Design. Brow e Design não podem ser combinados.</p>
       </div>
 
       <div class="f">
@@ -387,6 +449,7 @@ const db = firebase.firestore();
 
 const TAXA_DOMICILIO = 5;
 let SERVICOS = [];
+let servicosSelecionadosIds = [];
 const HORARIOS_PADRAO = ['09:00','10:00','14:00','16:00','17:00']; // usado só se o painel ainda não configurou
 const DIAS_PADRAO = [2,3,4,5,6]; // terça a sábado (reserva)
 
@@ -414,57 +477,110 @@ function renderListaServicos(){
   const ativos=SERVICOS.filter(s=>s.ativo!==false);
   if(!ativos.length){lista.innerHTML='<p class="taxa-nota">Nenhum serviço disponível no momento. Entre em contato para mais informações.</p>';return;}
   lista.innerHTML=ativos.map(s=>`
-    <div class="servico-row" style="cursor:pointer" onclick="irAgendarComServico('${escapeHtml(s.nome)}')">
+    <button type="button" class="servico-row ${servicosSelecionadosIds.includes(s.id)?'selected':''}" data-servico-id="${escapeHtml(s.id)}" aria-pressed="${servicosSelecionadosIds.includes(s.id)}">
       <span class="nome">${escapeHtml(s.nome)}</span><span class="preco">${brl(s.preco)}</span>
-    </div>`).join('');
+    </button>`).join('');
+  lista.querySelectorAll('[data-servico-id]').forEach(el=>{
+    el.addEventListener('click',()=>irAgendarComServico(el.dataset.servicoId));
+  });
 }
 db.collection('servicos').orderBy('nome').onSnapshot(snap=>{
   SERVICOS=snap.docs.map(d=>({id:d.id,...d.data()}));
+  servicosSelecionadosIds=servicosSelecionadosIds.filter(id=>SERVICOS.some(s=>s.id===id&&s.ativo!==false));
   renderListaServicos();
-  if(servicoSelecionado){
-    const atualizado=SERVICOS.find(s=>s.nome===servicoSelecionado.nome&&s.ativo!==false);
-    if(atualizado){servicoSelecionado=atualizado;renderServicoEscolhido();atualizarTotalPreview();}
-    else{servicoSelecionado=null;renderServicoEscolhido();atualizarTotalPreview();}
-  }
+  renderServicoEscolhido();
+  atualizarTotalPreview();
 },err=>{
   console.error('servicos',err);
   document.getElementById('servico-list').innerHTML='<p class="taxa-nota">Não foi possível carregar os serviços. Tente novamente em instantes.</p>';
 });
 
-function irAgendarComServico(nome){
-  selecionarServico(nome);
+function irAgendarComServico(id){
+  adicionarServico(id);
   showView('agendar');
 }
 window.irAgendarComServico = irAgendarComServico;
 
-/* ---------- seleção de serviço e local (botões) ---------- */
-let servicoSelecionado = null; // {nome, preco}
+/* ---------- seleção múltipla de procedimentos e local ---------- */
 let localSelecionado = 'salao';
 
-function renderServicoEscolhido(){
-  const box = document.getElementById('servico-escolhido');
-  if(servicoSelecionado){
-    box.innerHTML = `
-      <div class="pick-btn selected">
-        <span class="nome">${escapeHtml(servicoSelecionado.nome)}</span>
-        <span class="preco">${brl(servicoSelecionado.preco)}</span>
-      </div>
-      <button type="button" class="trocar-link" onclick="showView('servicos')">Trocar serviço</button>`;
-  } else {
-    box.innerHTML = `
-      <div class="pick-btn servico-escolhido-vazio" onclick="showView('servicos')">
-        <span class="nome">Nenhum serviço escolhido</span>
-        <span class="sub">Toque para escolher</span>
-      </div>`;
-  }
+function categoriaServico(servico){
+  const nome=String(servico&&servico.nome||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if(nome.includes('brow')) return 'brow';
+  if(nome.includes('design')) return 'design';
+  if(nome.includes('buco')) return 'buco';
+  return 'outro';
 }
 
-function selecionarServico(nome){
-  const s = SERVICOS.find(x=>x.nome===nome);
-  if(!s) return;
-  servicoSelecionado = s;
+function obterServicosSelecionados(){
+  return servicosSelecionadosIds
+    .map(id=>SERVICOS.find(s=>s.id===id&&s.ativo!==false))
+    .filter(Boolean);
+}
+
+function servicosCompativeis(candidato, selecionados){
+  const categoria=categoriaServico(candidato);
+  return !(
+    (categoria==='brow' && selecionados.some(s=>categoriaServico(s)==='design')) ||
+    (categoria==='design' && selecionados.some(s=>categoriaServico(s)==='brow'))
+  );
+}
+
+function mostrarFeedbackServico(texto,tipo='info'){
+  const el=document.getElementById('servico-feedback');
+  if(!el) return;
+  el.textContent=texto;
+  el.className='servico-feedback'+(tipo==='err'?' err':tipo==='ok'?' ok':'');
+}
+
+function adicionarServico(id){
+  const servico=SERVICOS.find(s=>s.id===id&&s.ativo!==false);
+  if(!servico) return false;
+  if(servicosSelecionadosIds.includes(id)) return true;
+  const atuais=obterServicosSelecionados();
+  if(!servicosCompativeis(servico,atuais)){
+    mostrarFeedbackServico('Brow e Design não podem ser realizados juntos. Remova um deles para continuar.','err');
+    return false;
+  }
+  servicosSelecionadosIds.push(id);
+  mostrarFeedbackServico('Procedimento adicionado. Você pode selecionar outros serviços compatíveis.','ok');
   renderServicoEscolhido();
+  renderListaServicos();
   atualizarTotalPreview();
+  return true;
+}
+
+function alternarServico(id){
+  if(servicosSelecionadosIds.includes(id)){
+    servicosSelecionadosIds=servicosSelecionadosIds.filter(item=>item!==id);
+    mostrarFeedbackServico('Procedimento removido da seleção.');
+    renderServicoEscolhido();
+    renderListaServicos();
+    atualizarTotalPreview();
+    return;
+  }
+  adicionarServico(id);
+}
+
+function renderServicoEscolhido(){
+  const box=document.getElementById('servico-escolhido');
+  const selecionados=obterServicosSelecionados();
+  if(!selecionados.length){
+    box.innerHTML='<div class="pick-btn servico-escolhido-vazio"><span class="nome">Nenhum procedimento escolhido</span><span class="sub">Selecione um ou mais serviços abaixo</span></div>';
+    return;
+  }
+  box.innerHTML=selecionados.map(s=>`
+    <button type="button" class="pick-btn selected" data-selecionado-id="${escapeHtml(s.id)}" aria-pressed="true">
+      <span><span class="nome">${escapeHtml(s.nome)}</span><span class="sub" style="display:block;">Toque para remover</span></span>
+      <span style="display:flex;align-items:center;gap:12px;"><span class="preco">${brl(s.preco)}</span><span class="checkmark" aria-hidden="true">✓</span></span>
+    </button>`).join('');
+  box.querySelectorAll('[data-selecionado-id]').forEach(el=>{
+    el.addEventListener('click',()=>alternarServico(el.dataset.selecionadoId));
+  });
+}
+
+function selecionarServico(id){
+  return adicionarServico(id);
 }
 window.selecionarServico = selecionarServico;
 
@@ -478,9 +594,9 @@ function selecionarLocal(valor){
 window.selecionarLocal = selecionarLocal;
 
 function atualizarTotalPreview(){
-  const valor = servicoSelecionado ? servicoSelecionado.preco : 0;
-  const taxa = localSelecionado==='domicilio' ? TAXA_DOMICILIO : 0;
-  document.getElementById('bk-total-preview').textContent = brl(valor+taxa);
+  const valor=obterServicosSelecionados().reduce((total,s)=>total+(Number(s.preco)||0),0);
+  const taxa=localSelecionado==='domicilio'?TAXA_DOMICILIO:0;
+  document.getElementById('bk-total-preview').textContent=brl(valor+taxa);
 }
 atualizarTotalPreview();
 renderServicoEscolhido();
@@ -591,6 +707,7 @@ let CFG_HORARIOS = null;
 let CFG_BLOQUEIOS = {};
 function minDe(h){ const [a,b]=h.split(':').map(Number); return a*60+b; }
 function hDe(m){ return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+function duracaoAtendimentoMinutos(){ return Math.max(1,Number(CFG_HORARIOS&&CFG_HORARIOS.duracao)||60); }
 function slotsDoDia(iso){
   const [y,m,d] = iso.split('-').map(Number);
   const wd = new Date(y,m-1,d).getDay();
@@ -598,7 +715,7 @@ function slotsDoDia(iso){
   if(!CFG_HORARIOS) return DIAS_PADRAO.includes(wd) ? HORARIOS_PADRAO.slice() : [];
   const c = (CFG_HORARIOS.dias||{})[wd];
   if(!c || !c.ativo || !c.ini || !c.fim) return [];
-  const dur = Number(CFG_HORARIOS.duracao)||60;
+  const dur = duracaoAtendimentoMinutos();
   const out = [];
   for(let t=minDe(c.ini); t+dur<=minDe(c.fim); t+=dur){
     if(c.pi && c.pf && t < minDe(c.pf) && t+dur > minDe(c.pi)) continue;
@@ -641,12 +758,15 @@ setTimeout(()=>{ if(!siteIniciado){ cfgCarregada.h = cfgCarregada.b = true; apli
 
 document.getElementById('novo-agendamento-btn').addEventListener('click', ()=>{
   document.getElementById('booking-form').reset();
+  if(window.mostrarEtapaAgendamento) window.mostrarEtapaAgendamento(0);
   document.getElementById('booking-form').style.display = '';
   document.getElementById('booking-success').classList.remove('show');
   document.getElementById('booking-msg').style.display = 'none';
-  servicoSelecionado = null;
+  servicosSelecionadosIds = [];
   localSelecionado = 'salao';
   renderServicoEscolhido();
+  renderListaServicos();
+  mostrarFeedbackServico('Buço pode ser combinado com Brow ou Design. Brow e Design não podem ser combinados.');
   selecionarLocal('salao');
   dataSelecionada = null;
   horaSelecionada = null;
@@ -655,6 +775,101 @@ document.getElementById('novo-agendamento-btn').addEventListener('click', ()=>{
   { const inicial = primeiroDiaDisponivel(); if(inicial) selecionarData(inicial); else atualizarResumoBar(); }
 });
 
+/* ---------- fluxo mobile-first em etapas ---------- */
+(function configurarFluxoAgendamento(){
+  const form=document.getElementById('booking-form');
+  if(!form) return;
+  form.noValidate=true;
+  const campos=Array.from(form.children).filter(el=>el.classList && el.classList.contains('f'));
+  if(campos.length<7) return;
+  const grupos=[campos.slice(0,2),campos.slice(2,5),campos.slice(5,7),campos.slice(7)];
+  const nomes=['Seus dados','Procedimentos','Dia e horário','Confirmação'];
+  const descricoes=['Como podemos chamar você?','Escolha o que deseja realizar e onde será atendida.','Encontre o melhor dia e horário disponível.','Revise as informações antes de enviar.'];
+  const progress=document.createElement('div');
+  progress.className='booking-progress';
+  progress.setAttribute('aria-label','Progresso do agendamento');
+  progress.innerHTML='<div class="booking-progress-track"><span id="booking-progress-fill"></span></div><div class="booking-progress-meta"><strong id="booking-progress-title"></strong><span id="booking-progress-count"></span></div><p id="booking-progress-description"></p>';
+  form.insertBefore(progress,form.firstChild);
+  const steps=grupos.map((grupo,i)=>{
+    const section=document.createElement('section');
+    section.className='booking-step';
+    section.dataset.step=String(i);
+    section.setAttribute('aria-label',nomes[i]);
+    grupo.forEach(el=>section.appendChild(el));
+    const actions=document.createElement('div');
+    actions.className='booking-step-actions';
+    if(i>0){
+      const back=document.createElement('button');
+      back.type='button';back.className='btn-voltar wizard-back';back.textContent='Voltar';
+      back.addEventListener('click',()=>mostrarEtapa(i-1));
+      actions.appendChild(back);
+    }
+    if(i<grupos.length-1){
+      const next=document.createElement('button');
+      next.type='button';next.className='btn-enviar wizard-next';next.textContent=i===2?'Revisar agendamento':'Continuar';
+      next.addEventListener('click',()=>avancarEtapa(i));
+      actions.appendChild(next);
+    }else{
+      const submit=document.getElementById('bk-submit');
+      actions.appendChild(submit);
+    }
+    section.appendChild(actions);
+    return section;
+  });
+  const review=document.createElement('div');
+  review.className='booking-review';
+  review.id='booking-review';
+  review.setAttribute('aria-live','polite');
+  review.innerHTML='<h3>Resumo do seu pedido</h3><dl><div><dt>Cliente</dt><dd id="review-cliente">—</dd></div><div><dt>Procedimentos</dt><dd id="review-servicos">—</dd></div><div><dt>Local</dt><dd id="review-local">—</dd></div><div><dt>Data e horário</dt><dd id="review-data">—</dd></div><div><dt>Total estimado</dt><dd id="review-total">—</dd></div></dl>';
+  const msg=document.getElementById('booking-msg');
+  const actionsOriginal=form.querySelector('.acoes');
+  const voltarOriginal=actionsOriginal && actionsOriginal.querySelector('.btn-voltar');
+  if(actionsOriginal) actionsOriginal.remove();
+  steps[3].insertBefore(review,steps[3].querySelector('.booking-step-actions'));
+  if(msg) steps[3].insertBefore(msg,steps[3].querySelector('.booking-step-actions'));
+  function atualizarResumoConfirmacao(){
+    const selecionados=obterServicosSelecionados();
+    const data=dataSelecionada?new Date(dataSelecionada+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}):'Não selecionada';
+    document.getElementById('review-cliente').textContent=document.getElementById('bk-nome').value.trim()||'—';
+    document.getElementById('review-servicos').textContent=selecionados.map(x=>x.nome).join(' + ')||'—';
+    document.getElementById('review-local').textContent=localSelecionado==='domicilio'?'A domicílio (+ R$ 5,00)':'No salão';
+    document.getElementById('review-data').textContent=data+(horaSelecionada?' às '+horaSelecionada:'');
+    document.getElementById('review-total').textContent=document.getElementById('bk-total-preview').textContent;
+  }
+  if(voltarOriginal) voltarOriginal.remove();
+  steps.forEach(step=>form.appendChild(step));
+  let etapaAtual=0;
+  function mostrarEtapa(i){
+    etapaAtual=Math.max(0,Math.min(steps.length-1,i));
+    steps.forEach((step,index)=>step.classList.toggle('active',index===etapaAtual));
+    document.getElementById('booking-progress-fill').style.width=((etapaAtual+1)/steps.length*100)+'%';
+    document.getElementById('booking-progress-title').textContent=nomes[etapaAtual];
+    document.getElementById('booking-progress-count').textContent='Etapa '+(etapaAtual+1)+' de '+steps.length;
+    document.getElementById('booking-progress-description').textContent=descricoes[etapaAtual];
+    if(msg){msg.style.display='none';msg.textContent='';msg.className='';}
+    if(etapaAtual===3) atualizarResumoConfirmacao();
+    const wrap=document.getElementById('view-agendar');
+    if(wrap) wrap.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function avancarEtapa(i){
+    if(i===0){
+      const obrigatorios=grupos[0].flatMap(g=>Array.from(g.querySelectorAll('input[required]')));
+      const invalido=obrigatorios.find(input=>!input.value.trim() || !input.checkValidity());
+      if(invalido){invalido.reportValidity();return;}
+    }
+    if(i===1 && !obterServicosSelecionados().length){
+      mostrarFeedbackServico('Selecione pelo menos um procedimento para continuar.','err');
+      return;
+    }
+    if(i===2 && (!dataSelecionada || !horaSelecionada)){
+      const m=document.getElementById('booking-msg');m.textContent='Escolha um dia e um horário disponível para continuar.';m.className='err';m.style.display='block';return;
+    }
+    mostrarEtapa(i+1);
+  }
+  mostrarEtapa(0);
+  window.mostrarEtapaAgendamento=mostrarEtapa;
+})();
+
 /* ---------- envio do agendamento ---------- */
 document.getElementById('booking-form').addEventListener('submit', async (e)=>{
   e.preventDefault();
@@ -662,10 +877,28 @@ document.getElementById('booking-form').addEventListener('submit', async (e)=>{
   const btn=document.getElementById('bk-submit');
   msg.className=''; msg.style.display='none';
   if(btn.dataset.sending==='true') return;
+  const nomeCampo=document.getElementById('bk-nome');
+  const telefoneCampo=document.getElementById('bk-telefone');
+  if(!nomeCampo.value.trim() || !telefoneCampo.value.trim()){
+    if(window.mostrarEtapaAgendamento) window.mostrarEtapaAgendamento(0);
+    const invalido=!nomeCampo.value.trim()?nomeCampo:telefoneCampo;
+    invalido.setCustomValidity('Preencha este campo para continuar.');
+    invalido.reportValidity();
+    invalido.addEventListener('input',()=>invalido.setCustomValidity(''),{once:true});
+    return;
+  }
   if(!dataSelecionada||!horaSelecionada){msg.textContent='Escolha uma data e um horário disponível antes de enviar.';msg.className='err';return;}
-  if(!servicoSelecionado){msg.textContent='Escolha o serviço antes de enviar.';msg.className='err';return;}
-  const servicoNome=servicoSelecionado.nome;
-  const valor=servicoSelecionado.preco;
+  const servicosEscolhidos=obterServicosSelecionados();
+  if(!servicosEscolhidos.length){msg.textContent='Escolha pelo menos um procedimento antes de enviar.';msg.className='err';return;}
+  for(let i=0;i<servicosEscolhidos.length;i++){
+    if(!servicosCompativeis(servicosEscolhidos[i],servicosEscolhidos.slice(0,i))){
+      msg.textContent='Brow e Design não podem ser realizados juntos. Revise os procedimentos selecionados.';
+      msg.className='err';
+      return;
+    }
+  }
+  const servicoNomes=servicosEscolhidos.map(s=>s.nome);
+  const valor=servicosEscolhidos.reduce((total,s)=>total+(Number(s.preco)||0),0);
   const local=localSelecionado;
   const taxa=local==='domicilio'?TAXA_DOMICILIO:0;
   const nomeCliente=document.getElementById('bk-nome').value.trim();
@@ -673,7 +906,24 @@ document.getElementById('booking-form').addEventListener('submit', async (e)=>{
   const horaReserva=horaSelecionada;
   const horarioRef=db.collection('horarios').doc(dataReserva+'_'+horaReserva);
   const agendamentoRef=db.collection('agendamentos').doc();
-  const dadosAgendamento={cliente:nomeCliente,telefoneCliente:document.getElementById('bk-telefone').value.trim(),servico:servicoNome,local:local,valor:valor,taxaDomicilio:taxa,valorTotal:valor+taxa,data:dataReserva,hora:horaReserva,observacoes:document.getElementById('bk-obs').value.trim(),status:'pendente',origem:'site',criadoEm:firebase.firestore.FieldValue.serverTimestamp()};
+  const dadosAgendamento={
+    cliente:nomeCliente,
+    telefoneCliente:document.getElementById('bk-telefone').value.trim(),
+    servico:servicoNomes.join(' + '),
+    servicos:servicoNomes,
+    servicosDetalhes:servicosEscolhidos.map(s=>({id:s.id,nome:s.nome,preco:Number(s.preco)||0})),
+    quantidadeServicos:servicosEscolhidos.length,
+    local:local,
+    valor:valor,
+    taxaDomicilio:taxa,
+    valorTotal:valor+taxa,
+    data:dataReserva,
+    hora:horaReserva,
+    observacoes:document.getElementById('bk-obs').value.trim(),
+    status:'pendente',
+    origem:'site',
+    criadoEm:firebase.firestore.FieldValue.serverTimestamp()
+  };
   btn.dataset.sending='true'; btn.disabled=true; btn.textContent='Marcando...'; btn.style.opacity='.65'; btn.style.cursor='not-allowed';
   try{
     await db.runTransaction(async transaction=>{
@@ -724,7 +974,7 @@ function baixarEventoApple(a){
   const [ano,mes,dia]=a.data.split('-');
   const [hora,minuto]=a.hora.split(':');
   const inicio=new Date(Number(ano),Number(mes)-1,Number(dia),Number(hora),Number(minuto));
-  const fim=new Date(inicio.getTime()+60*60000);
+  const fim=new Date(inicio.getTime()+duracaoAtendimentoMinutos()*60000);
   const fmtLocal=dt=>dt.getFullYear()+String(dt.getMonth()+1).padStart(2,'0')+String(dt.getDate()).padStart(2,'0')+'T'+String(dt.getHours()).padStart(2,'0')+String(dt.getMinutes()).padStart(2,'0')+'00';
   const fmtUTC=dt=>dt.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
   const local=a.local==='domicilio'?'Atendimento a domicílio (endereço combinado por WhatsApp)':'Rua Tenente Leopoldina, 74, Miraí, MG';
@@ -762,7 +1012,7 @@ function montarLinkGoogleAgenda(a){
   const [y,m,d] = a.data.split('-').map(Number);
   const [hh,mm] = a.hora.split(':').map(Number);
   const start = new Date(y, m-1, d, hh, mm);
-  const end = new Date(start.getTime() + 60*60000);
+  const end = new Date(start.getTime() + duracaoAtendimentoMinutos()*60000);
   const fmt = (dt)=> dt.getFullYear()+String(dt.getMonth()+1).padStart(2,'0')+String(dt.getDate()).padStart(2,'0')+'T'+String(dt.getHours()).padStart(2,'0')+String(dt.getMinutes()).padStart(2,'0')+'00';
   const local = a.local==='domicilio' ? 'Atendimento a domicílio (endereço combinado por WhatsApp)' : 'Rua Tenente Leopoldina, 74, Miraí, MG';
   const texto = encodeURIComponent('The Beauty Francyelle — ' + a.servico);
