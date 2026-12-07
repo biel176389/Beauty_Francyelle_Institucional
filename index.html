@@ -77,6 +77,14 @@
   .servico-row:active{transform:translateY(0);}
   .servico-row .nome{font-size:15px;font-weight:700;}
   .servico-row .preco{font-family:var(--font-display);font-size:19px;color:var(--gold);white-space:nowrap;}
+  .servico-row{width:100%;text-align:left;color:var(--ink);font-family:inherit;}
+  .servico-row.selected{border-color:var(--gold);background:var(--gold-pale);}
+  .servico-row:focus-visible,.pick-btn:focus-visible{outline:2px solid var(--gold-soft);outline-offset:3px;}
+  .servico-feedback{font-size:12px;line-height:1.5;color:rgba(255,255,255,.65);margin-top:8px;}
+  .servico-feedback.err{color:#ffb4a9;}
+  .servico-feedback.ok{color:#b9e4bd;}
+  .pick-btn{width:100%;text-align:left;color:#fff;font-family:inherit;}
+  .pick-btn .checkmark{font-size:18px;color:var(--gold-soft);font-weight:800;flex:0 0 auto;}
   .taxa-nota{text-align:center;margin-top:22px;font-size:13px;color:#6b6b68;}
 
   /* agendar */
@@ -292,8 +300,9 @@
       </div>
 
       <div class="f">
-        <label>Serviço</label>
+        <label>Procedimentos <span style="color:rgba(255,255,255,.48);font-weight:400;">(você pode escolher mais de um)</span></label>
         <div class="pick-list" id="servico-escolhido"></div>
+        <p class="servico-feedback" id="servico-feedback" role="status" aria-live="polite">Buço pode ser combinado com Brow ou Design. Brow e Design não podem ser combinados.</p>
       </div>
 
       <div class="f">
@@ -387,6 +396,7 @@ const db = firebase.firestore();
 
 const TAXA_DOMICILIO = 5;
 let SERVICOS = [];
+let servicosSelecionadosIds = [];
 const HORARIOS_PADRAO = ['09:00','10:00','14:00','16:00','17:00']; // usado só se o painel ainda não configurou
 const DIAS_PADRAO = [2,3,4,5,6]; // terça a sábado (reserva)
 
@@ -414,57 +424,110 @@ function renderListaServicos(){
   const ativos=SERVICOS.filter(s=>s.ativo!==false);
   if(!ativos.length){lista.innerHTML='<p class="taxa-nota">Nenhum serviço disponível no momento. Entre em contato para mais informações.</p>';return;}
   lista.innerHTML=ativos.map(s=>`
-    <div class="servico-row" style="cursor:pointer" onclick="irAgendarComServico('${escapeHtml(s.nome)}')">
+    <button type="button" class="servico-row ${servicosSelecionadosIds.includes(s.id)?'selected':''}" data-servico-id="${escapeHtml(s.id)}" aria-pressed="${servicosSelecionadosIds.includes(s.id)}">
       <span class="nome">${escapeHtml(s.nome)}</span><span class="preco">${brl(s.preco)}</span>
-    </div>`).join('');
+    </button>`).join('');
+  lista.querySelectorAll('[data-servico-id]').forEach(el=>{
+    el.addEventListener('click',()=>irAgendarComServico(el.dataset.servicoId));
+  });
 }
 db.collection('servicos').orderBy('nome').onSnapshot(snap=>{
   SERVICOS=snap.docs.map(d=>({id:d.id,...d.data()}));
+  servicosSelecionadosIds=servicosSelecionadosIds.filter(id=>SERVICOS.some(s=>s.id===id&&s.ativo!==false));
   renderListaServicos();
-  if(servicoSelecionado){
-    const atualizado=SERVICOS.find(s=>s.nome===servicoSelecionado.nome&&s.ativo!==false);
-    if(atualizado){servicoSelecionado=atualizado;renderServicoEscolhido();atualizarTotalPreview();}
-    else{servicoSelecionado=null;renderServicoEscolhido();atualizarTotalPreview();}
-  }
+  renderServicoEscolhido();
+  atualizarTotalPreview();
 },err=>{
   console.error('servicos',err);
   document.getElementById('servico-list').innerHTML='<p class="taxa-nota">Não foi possível carregar os serviços. Tente novamente em instantes.</p>';
 });
 
-function irAgendarComServico(nome){
-  selecionarServico(nome);
+function irAgendarComServico(id){
+  adicionarServico(id);
   showView('agendar');
 }
 window.irAgendarComServico = irAgendarComServico;
 
-/* ---------- seleção de serviço e local (botões) ---------- */
-let servicoSelecionado = null; // {nome, preco}
+/* ---------- seleção múltipla de procedimentos e local ---------- */
 let localSelecionado = 'salao';
 
-function renderServicoEscolhido(){
-  const box = document.getElementById('servico-escolhido');
-  if(servicoSelecionado){
-    box.innerHTML = `
-      <div class="pick-btn selected">
-        <span class="nome">${escapeHtml(servicoSelecionado.nome)}</span>
-        <span class="preco">${brl(servicoSelecionado.preco)}</span>
-      </div>
-      <button type="button" class="trocar-link" onclick="showView('servicos')">Trocar serviço</button>`;
-  } else {
-    box.innerHTML = `
-      <div class="pick-btn servico-escolhido-vazio" onclick="showView('servicos')">
-        <span class="nome">Nenhum serviço escolhido</span>
-        <span class="sub">Toque para escolher</span>
-      </div>`;
-  }
+function categoriaServico(servico){
+  const nome=String(servico&&servico.nome||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+  if(nome.includes('brow')) return 'brow';
+  if(nome.includes('design')) return 'design';
+  if(nome.includes('buco')) return 'buco';
+  return 'outro';
 }
 
-function selecionarServico(nome){
-  const s = SERVICOS.find(x=>x.nome===nome);
-  if(!s) return;
-  servicoSelecionado = s;
+function obterServicosSelecionados(){
+  return servicosSelecionadosIds
+    .map(id=>SERVICOS.find(s=>s.id===id&&s.ativo!==false))
+    .filter(Boolean);
+}
+
+function servicosCompativeis(candidato, selecionados){
+  const categoria=categoriaServico(candidato);
+  return !(
+    (categoria==='brow' && selecionados.some(s=>categoriaServico(s)==='design')) ||
+    (categoria==='design' && selecionados.some(s=>categoriaServico(s)==='brow'))
+  );
+}
+
+function mostrarFeedbackServico(texto,tipo='info'){
+  const el=document.getElementById('servico-feedback');
+  if(!el) return;
+  el.textContent=texto;
+  el.className='servico-feedback'+(tipo==='err'?' err':tipo==='ok'?' ok':'');
+}
+
+function adicionarServico(id){
+  const servico=SERVICOS.find(s=>s.id===id&&s.ativo!==false);
+  if(!servico) return false;
+  if(servicosSelecionadosIds.includes(id)) return true;
+  const atuais=obterServicosSelecionados();
+  if(!servicosCompativeis(servico,atuais)){
+    mostrarFeedbackServico('Brow e Design não podem ser realizados juntos. Remova um deles para continuar.','err');
+    return false;
+  }
+  servicosSelecionadosIds.push(id);
+  mostrarFeedbackServico('Procedimento adicionado. Você pode selecionar outros serviços compatíveis.','ok');
   renderServicoEscolhido();
+  renderListaServicos();
   atualizarTotalPreview();
+  return true;
+}
+
+function alternarServico(id){
+  if(servicosSelecionadosIds.includes(id)){
+    servicosSelecionadosIds=servicosSelecionadosIds.filter(item=>item!==id);
+    mostrarFeedbackServico('Procedimento removido da seleção.');
+    renderServicoEscolhido();
+    renderListaServicos();
+    atualizarTotalPreview();
+    return;
+  }
+  adicionarServico(id);
+}
+
+function renderServicoEscolhido(){
+  const box=document.getElementById('servico-escolhido');
+  const selecionados=obterServicosSelecionados();
+  if(!selecionados.length){
+    box.innerHTML='<div class="pick-btn servico-escolhido-vazio"><span class="nome">Nenhum procedimento escolhido</span><span class="sub">Selecione um ou mais serviços abaixo</span></div>';
+    return;
+  }
+  box.innerHTML=selecionados.map(s=>`
+    <button type="button" class="pick-btn selected" data-selecionado-id="${escapeHtml(s.id)}" aria-pressed="true">
+      <span><span class="nome">${escapeHtml(s.nome)}</span><span class="sub" style="display:block;">Toque para remover</span></span>
+      <span style="display:flex;align-items:center;gap:12px;"><span class="preco">${brl(s.preco)}</span><span class="checkmark" aria-hidden="true">✓</span></span>
+    </button>`).join('');
+  box.querySelectorAll('[data-selecionado-id]').forEach(el=>{
+    el.addEventListener('click',()=>alternarServico(el.dataset.selecionadoId));
+  });
+}
+
+function selecionarServico(id){
+  return adicionarServico(id);
 }
 window.selecionarServico = selecionarServico;
 
@@ -478,9 +541,9 @@ function selecionarLocal(valor){
 window.selecionarLocal = selecionarLocal;
 
 function atualizarTotalPreview(){
-  const valor = servicoSelecionado ? servicoSelecionado.preco : 0;
-  const taxa = localSelecionado==='domicilio' ? TAXA_DOMICILIO : 0;
-  document.getElementById('bk-total-preview').textContent = brl(valor+taxa);
+  const valor=obterServicosSelecionados().reduce((total,s)=>total+(Number(s.preco)||0),0);
+  const taxa=localSelecionado==='domicilio'?TAXA_DOMICILIO:0;
+  document.getElementById('bk-total-preview').textContent=brl(valor+taxa);
 }
 atualizarTotalPreview();
 renderServicoEscolhido();
@@ -591,6 +654,7 @@ let CFG_HORARIOS = null;
 let CFG_BLOQUEIOS = {};
 function minDe(h){ const [a,b]=h.split(':').map(Number); return a*60+b; }
 function hDe(m){ return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+function duracaoAtendimentoMinutos(){ return Math.max(1,Number(CFG_HORARIOS&&CFG_HORARIOS.duracao)||60); }
 function slotsDoDia(iso){
   const [y,m,d] = iso.split('-').map(Number);
   const wd = new Date(y,m-1,d).getDay();
@@ -598,7 +662,7 @@ function slotsDoDia(iso){
   if(!CFG_HORARIOS) return DIAS_PADRAO.includes(wd) ? HORARIOS_PADRAO.slice() : [];
   const c = (CFG_HORARIOS.dias||{})[wd];
   if(!c || !c.ativo || !c.ini || !c.fim) return [];
-  const dur = Number(CFG_HORARIOS.duracao)||60;
+  const dur = duracaoAtendimentoMinutos();
   const out = [];
   for(let t=minDe(c.ini); t+dur<=minDe(c.fim); t+=dur){
     if(c.pi && c.pf && t < minDe(c.pf) && t+dur > minDe(c.pi)) continue;
@@ -644,9 +708,11 @@ document.getElementById('novo-agendamento-btn').addEventListener('click', ()=>{
   document.getElementById('booking-form').style.display = '';
   document.getElementById('booking-success').classList.remove('show');
   document.getElementById('booking-msg').style.display = 'none';
-  servicoSelecionado = null;
+  servicosSelecionadosIds = [];
   localSelecionado = 'salao';
   renderServicoEscolhido();
+  renderListaServicos();
+  mostrarFeedbackServico('Buço pode ser combinado com Brow ou Design. Brow e Design não podem ser combinados.');
   selecionarLocal('salao');
   dataSelecionada = null;
   horaSelecionada = null;
@@ -663,9 +729,10 @@ document.getElementById('booking-form').addEventListener('submit', async (e)=>{
   msg.className=''; msg.style.display='none';
   if(btn.dataset.sending==='true') return;
   if(!dataSelecionada||!horaSelecionada){msg.textContent='Escolha uma data e um horário disponível antes de enviar.';msg.className='err';return;}
-  if(!servicoSelecionado){msg.textContent='Escolha o serviço antes de enviar.';msg.className='err';return;}
-  const servicoNome=servicoSelecionado.nome;
-  const valor=servicoSelecionado.preco;
+  const servicosEscolhidos=obterServicosSelecionados();
+  if(!servicosEscolhidos.length){msg.textContent='Escolha pelo menos um procedimento antes de enviar.';msg.className='err';return;}
+  const servicoNomes=servicosEscolhidos.map(s=>s.nome);
+  const valor=servicosEscolhidos.reduce((total,s)=>total+(Number(s.preco)||0),0);
   const local=localSelecionado;
   const taxa=local==='domicilio'?TAXA_DOMICILIO:0;
   const nomeCliente=document.getElementById('bk-nome').value.trim();
@@ -673,7 +740,24 @@ document.getElementById('booking-form').addEventListener('submit', async (e)=>{
   const horaReserva=horaSelecionada;
   const horarioRef=db.collection('horarios').doc(dataReserva+'_'+horaReserva);
   const agendamentoRef=db.collection('agendamentos').doc();
-  const dadosAgendamento={cliente:nomeCliente,telefoneCliente:document.getElementById('bk-telefone').value.trim(),servico:servicoNome,local:local,valor:valor,taxaDomicilio:taxa,valorTotal:valor+taxa,data:dataReserva,hora:horaReserva,observacoes:document.getElementById('bk-obs').value.trim(),status:'pendente',origem:'site',criadoEm:firebase.firestore.FieldValue.serverTimestamp()};
+  const dadosAgendamento={
+    cliente:nomeCliente,
+    telefoneCliente:document.getElementById('bk-telefone').value.trim(),
+    servico:servicoNomes.join(' + '),
+    servicos:servicoNomes,
+    servicosDetalhes:servicosEscolhidos.map(s=>({id:s.id,nome:s.nome,preco:Number(s.preco)||0})),
+    quantidadeServicos:servicosEscolhidos.length,
+    local:local,
+    valor:valor,
+    taxaDomicilio:taxa,
+    valorTotal:valor+taxa,
+    data:dataReserva,
+    hora:horaReserva,
+    observacoes:document.getElementById('bk-obs').value.trim(),
+    status:'pendente',
+    origem:'site',
+    criadoEm:firebase.firestore.FieldValue.serverTimestamp()
+  };
   btn.dataset.sending='true'; btn.disabled=true; btn.textContent='Marcando...'; btn.style.opacity='.65'; btn.style.cursor='not-allowed';
   try{
     await db.runTransaction(async transaction=>{
@@ -724,7 +808,7 @@ function baixarEventoApple(a){
   const [ano,mes,dia]=a.data.split('-');
   const [hora,minuto]=a.hora.split(':');
   const inicio=new Date(Number(ano),Number(mes)-1,Number(dia),Number(hora),Number(minuto));
-  const fim=new Date(inicio.getTime()+60*60000);
+  const fim=new Date(inicio.getTime()+duracaoAtendimentoMinutos()*60000);
   const fmtLocal=dt=>dt.getFullYear()+String(dt.getMonth()+1).padStart(2,'0')+String(dt.getDate()).padStart(2,'0')+'T'+String(dt.getHours()).padStart(2,'0')+String(dt.getMinutes()).padStart(2,'0')+'00';
   const fmtUTC=dt=>dt.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
   const local=a.local==='domicilio'?'Atendimento a domicílio (endereço combinado por WhatsApp)':'Rua Tenente Leopoldina, 74, Miraí, MG';
@@ -762,7 +846,7 @@ function montarLinkGoogleAgenda(a){
   const [y,m,d] = a.data.split('-').map(Number);
   const [hh,mm] = a.hora.split(':').map(Number);
   const start = new Date(y, m-1, d, hh, mm);
-  const end = new Date(start.getTime() + 60*60000);
+  const end = new Date(start.getTime() + duracaoAtendimentoMinutos()*60000);
   const fmt = (dt)=> dt.getFullYear()+String(dt.getMonth()+1).padStart(2,'0')+String(dt.getDate()).padStart(2,'0')+'T'+String(dt.getHours()).padStart(2,'0')+String(dt.getMinutes()).padStart(2,'0')+'00';
   const local = a.local==='domicilio' ? 'Atendimento a domicílio (endereço combinado por WhatsApp)' : 'Rua Tenente Leopoldina, 74, Miraí, MG';
   const texto = encodeURIComponent('The Beauty Francyelle — ' + a.servico);
