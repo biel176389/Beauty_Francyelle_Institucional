@@ -354,8 +354,9 @@
 
       <div class="f">
         <label>Procedimentos <span style="color:rgba(255,255,255,.48);font-weight:400;">(você pode escolher mais de um)</span></label>
-        <div class="pick-list" id="servico-escolhido"></div>
-        <p class="servico-feedback" id="servico-feedback" role="status" aria-live="polite">Buço pode ser combinado com Brow ou Design. Brow e Design não podem ser combinados.</p>
+        <div class="pick-list" id="booking-service-options" aria-label="Lista de procedimentos disponíveis"></div>
+        <p class="servico-feedback" id="servico-feedback" role="status" aria-live="polite">Toque nos procedimentos para selecionar ou remover. Buço pode ser combinado com Brow ou Design. Brow e Design não podem ser combinados.</p>
+        <div class="pick-list" id="servico-escolhido" aria-live="polite"></div>
       </div>
 
       <div class="f">
@@ -489,6 +490,7 @@ db.collection('servicos').orderBy('nome').onSnapshot(snap=>{
   servicosSelecionadosIds=servicosSelecionadosIds.filter(id=>SERVICOS.some(s=>s.id===id&&s.ativo!==false));
   renderListaServicos();
   renderServicoEscolhido();
+  renderOpcoesAgendamento();
   atualizarTotalPreview();
 },err=>{
   console.error('servicos',err);
@@ -546,6 +548,7 @@ function adicionarServico(id){
   mostrarFeedbackServico('Procedimento adicionado. Você pode selecionar outros serviços compatíveis.','ok');
   renderServicoEscolhido();
   renderListaServicos();
+  renderOpcoesAgendamento();
   atualizarTotalPreview();
   return true;
 }
@@ -556,10 +559,31 @@ function alternarServico(id){
     mostrarFeedbackServico('Procedimento removido da seleção.');
     renderServicoEscolhido();
     renderListaServicos();
+    renderOpcoesAgendamento();
     atualizarTotalPreview();
     return;
   }
   adicionarServico(id);
+}
+
+function renderOpcoesAgendamento(){
+  const lista=document.getElementById('booking-service-options');
+  if(!lista) return;
+  const ativos=SERVICOS.filter(s=>s.ativo!==false);
+  if(!ativos.length){
+    lista.innerHTML='<p class="taxa-nota">Nenhum procedimento disponível no momento.</p>';
+    return;
+  }
+  lista.innerHTML=ativos.map(s=>{
+    const selecionado=servicosSelecionadosIds.includes(s.id);
+    return `<button type="button" class="pick-btn ${selecionado?'selected':''}" data-booking-servico-id="${escapeHtml(s.id)}" aria-pressed="${selecionado}">
+      <span><span class="nome">${escapeHtml(s.nome)}</span><span class="sub" style="display:block;">${selecionado?'Selecionado · toque para remover':'Toque para adicionar'}</span></span>
+      <span style="display:flex;align-items:center;gap:10px;"><span class="preco">${brl(s.preco)}</span><span class="checkmark" aria-hidden="true">${selecionado?'✓':'+'}</span></span>
+    </button>`;
+  }).join('');
+  lista.querySelectorAll('[data-booking-servico-id]').forEach(el=>{
+    el.addEventListener('click',()=>alternarServico(el.dataset.bookingServicoId));
+  });
 }
 
 function renderServicoEscolhido(){
@@ -600,6 +624,7 @@ function atualizarTotalPreview(){
 }
 atualizarTotalPreview();
 renderServicoEscolhido();
+renderOpcoesAgendamento();
 
 function atualizarResumoBar(){
   const bar = document.getElementById('resumo-bar');
@@ -766,7 +791,8 @@ document.getElementById('novo-agendamento-btn').addEventListener('click', ()=>{
   localSelecionado = 'salao';
   renderServicoEscolhido();
   renderListaServicos();
-  mostrarFeedbackServico('Buço pode ser combinado com Brow ou Design. Brow e Design não podem ser combinados.');
+  renderOpcoesAgendamento();
+  mostrarFeedbackServico('Toque nos procedimentos para selecionar ou remover. Buço pode ser combinado com Brow ou Design. Brow e Design não podem ser combinados.');
   selecionarLocal('salao');
   dataSelecionada = null;
   horaSelecionada = null;
