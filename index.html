@@ -452,7 +452,7 @@ window.irAgendarComServico = irAgendarComServico;
 let localSelecionado = 'salao';
 
 function categoriaServico(servico){
-  const nome=String(servico&&servico.nome||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+  const nome=String(servico&&servico.nome||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   if(nome.includes('brow')) return 'brow';
   if(nome.includes('design')) return 'design';
   if(nome.includes('buco')) return 'buco';
