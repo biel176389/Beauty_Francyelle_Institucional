@@ -877,6 +877,16 @@ document.getElementById('booking-form').addEventListener('submit', async (e)=>{
   const btn=document.getElementById('bk-submit');
   msg.className=''; msg.style.display='none';
   if(btn.dataset.sending==='true') return;
+  const nomeCampo=document.getElementById('bk-nome');
+  const telefoneCampo=document.getElementById('bk-telefone');
+  if(!nomeCampo.value.trim() || !telefoneCampo.value.trim()){
+    if(window.mostrarEtapaAgendamento) window.mostrarEtapaAgendamento(0);
+    const invalido=!nomeCampo.value.trim()?nomeCampo:telefoneCampo;
+    invalido.setCustomValidity('Preencha este campo para continuar.');
+    invalido.reportValidity();
+    invalido.addEventListener('input',()=>invalido.setCustomValidity(''),{once:true});
+    return;
+  }
   if(!dataSelecionada||!horaSelecionada){msg.textContent='Escolha uma data e um horário disponível antes de enviar.';msg.className='err';return;}
   const servicosEscolhidos=obterServicosSelecionados();
   if(!servicosEscolhidos.length){msg.textContent='Escolha pelo menos um procedimento antes de enviar.';msg.className='err';return;}
