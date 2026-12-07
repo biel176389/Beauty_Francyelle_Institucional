@@ -731,6 +731,13 @@ document.getElementById('booking-form').addEventListener('submit', async (e)=>{
   if(!dataSelecionada||!horaSelecionada){msg.textContent='Escolha uma data e um horário disponível antes de enviar.';msg.className='err';return;}
   const servicosEscolhidos=obterServicosSelecionados();
   if(!servicosEscolhidos.length){msg.textContent='Escolha pelo menos um procedimento antes de enviar.';msg.className='err';return;}
+  for(let i=0;i<servicosEscolhidos.length;i++){
+    if(!servicosCompativeis(servicosEscolhidos[i],servicosEscolhidos.slice(0,i))){
+      msg.textContent='Brow e Design não podem ser realizados juntos. Revise os procedimentos selecionados.';
+      msg.className='err';
+      return;
+    }
+  }
   const servicoNomes=servicosEscolhidos.map(s=>s.nome);
   const valor=servicosEscolhidos.reduce((total,s)=>total+(Number(s.preco)||0),0);
   const local=localSelecionado;
