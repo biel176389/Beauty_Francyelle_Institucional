@@ -289,6 +289,16 @@
     .slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
   }
 
+
+  .booking-review{padding:18px;margin:8px 0 18px;border:1px solid rgba(221,175,105,.28);border-radius:14px;background:rgba(255,255,255,.045);}
+  .booking-review h3{font-size:19px;color:var(--gold-soft);margin:0 0 14px;}
+  .booking-review dl{margin:0;display:grid;gap:0;}
+  .booking-review dl>div{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.09);}
+  .booking-review dl>div:last-child{border-bottom:0;padding-bottom:0;}
+  .booking-review dt{font-size:12px;color:rgba(255,255,255,.55);}
+  .booking-review dd{margin:0;text-align:right;font-size:13px;font-weight:700;color:#fff;max-width:65%;overflow-wrap:anywhere;}
+  .booking-review dl>div:last-child dd{font-size:18px;color:var(--gold-soft);}
+
 </style>
 </head>
 <body>
@@ -748,6 +758,7 @@ setTimeout(()=>{ if(!siteIniciado){ cfgCarregada.h = cfgCarregada.b = true; apli
 
 document.getElementById('novo-agendamento-btn').addEventListener('click', ()=>{
   document.getElementById('booking-form').reset();
+  if(window.mostrarEtapaAgendamento) window.mostrarEtapaAgendamento(0);
   document.getElementById('booking-form').style.display = '';
   document.getElementById('booking-success').classList.remove('show');
   document.getElementById('booking-msg').style.display = 'none';
@@ -805,11 +816,26 @@ document.getElementById('novo-agendamento-btn').addEventListener('click', ()=>{
     section.appendChild(actions);
     return section;
   });
+  const review=document.createElement('div');
+  review.className='booking-review';
+  review.id='booking-review';
+  review.setAttribute('aria-live','polite');
+  review.innerHTML='<h3>Resumo do seu pedido</h3><dl><div><dt>Cliente</dt><dd id="review-cliente">—</dd></div><div><dt>Procedimentos</dt><dd id="review-servicos">—</dd></div><div><dt>Local</dt><dd id="review-local">—</dd></div><div><dt>Data e horário</dt><dd id="review-data">—</dd></div><div><dt>Total estimado</dt><dd id="review-total">—</dd></div></dl>';
   const msg=document.getElementById('booking-msg');
   const actionsOriginal=form.querySelector('.acoes');
   const voltarOriginal=actionsOriginal && actionsOriginal.querySelector('.btn-voltar');
   if(actionsOriginal) actionsOriginal.remove();
+  steps[3].insertBefore(review,steps[3].querySelector('.booking-step-actions'));
   if(msg) steps[3].insertBefore(msg,steps[3].querySelector('.booking-step-actions'));
+  function atualizarResumoConfirmacao(){
+    const selecionados=obterServicosSelecionados();
+    const data=dataSelecionada?new Date(dataSelecionada+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}):'Não selecionada';
+    document.getElementById('review-cliente').textContent=document.getElementById('bk-nome').value.trim()||'—';
+    document.getElementById('review-servicos').textContent=selecionados.map(x=>x.nome).join(' + ')||'—';
+    document.getElementById('review-local').textContent=localSelecionado==='domicilio'?'A domicílio (+ R$ 5,00)':'No salão';
+    document.getElementById('review-data').textContent=data+(horaSelecionada?' às '+horaSelecionada:'');
+    document.getElementById('review-total').textContent=document.getElementById('bk-total-preview').textContent;
+  }
   if(voltarOriginal) voltarOriginal.remove();
   steps.forEach(step=>form.appendChild(step));
   let etapaAtual=0;
@@ -821,6 +847,7 @@ document.getElementById('novo-agendamento-btn').addEventListener('click', ()=>{
     document.getElementById('booking-progress-count').textContent='Etapa '+(etapaAtual+1)+' de '+steps.length;
     document.getElementById('booking-progress-description').textContent=descricoes[etapaAtual];
     if(msg){msg.style.display='none';msg.textContent='';msg.className='';}
+    if(etapaAtual===3) atualizarResumoConfirmacao();
     const wrap=document.getElementById('view-agendar');
     if(wrap) wrap.scrollIntoView({behavior:'smooth',block:'start'});
   }
